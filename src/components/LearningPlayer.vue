@@ -38,7 +38,11 @@ function launchPosition() {
 const index = ref(props.continuousLaunch ? launchPosition() : position(settings.value.scope === 'test'))
 const item = computed(() => items.value[index.value])
 const question = computed(() => item.value?.question)
-defineExpose({ getCurrentQuestionId: () => question.value?.id })
+defineExpose({
+  getCurrentQuestionId: () => question.value?.id,
+  pausePlayback: () => { if (state.value === 'playing') togglePause() },
+  resumePlayback: () => { if (state.value === 'paused') togglePause() },
+})
 const sharedLabel = computed(() => {
   const ids = item.value?.sharedQuestionIds ?? []
   return ids.length ? `第 ${ids.join('、')} 题共用` : ''

@@ -31,6 +31,7 @@ const playerScreen = ref<HTMLElement>()
 const player = ref<InstanceType<typeof LearningPlayer>>()
 const startQuestionId = ref<number>()
 const fullPlayback = ref(false)
+const continuousSession = ref(false)
 let nativeFullscreen = false
 const learningNotes = ref<LearningNotes>()
 const notesError = ref(false)
@@ -52,13 +53,18 @@ function choosePart(number: number) {
 function launchFullPlayback() {
   const screen = playerScreen.value
   if (!screen) return
-  startQuestionId.value = player.value?.getCurrentQuestionId()
+  if (continuousSession.value) player.value?.resumePlayback()
+  else {
+    startQuestionId.value = player.value?.getCurrentQuestionId()
+    continuousSession.value = true
+  }
   fullPlayback.value = true
   chooseMode(true)
   void screen.requestFullscreen?.().catch(() => { /* The viewport layout remains available. */ })
 }
 
 function exitFullPlayback() {
+  if (fullPlayback.value) player.value?.pausePlayback()
   fullPlayback.value = false
   if (document.fullscreenElement === playerScreen.value && document.fullscreenElement) {
     void document.exitFullscreen().catch(() => {})
@@ -69,7 +75,7 @@ function onFullscreenChange() {
   if (document.fullscreenElement && document.fullscreenElement === playerScreen.value) nativeFullscreen = true
   else if (nativeFullscreen) {
     nativeFullscreen = false
-    fullPlayback.value = false
+    exitFullPlayback()
   }
 }
 
@@ -94,9 +100,16 @@ onBeforeUnmount(() => {
   getTtsEngine().cancelSpeech()
 })
 
-watch(immersive, enabled => { if (!enabled) exitFullPlayback() })
+watch(immersive, enabled => {
+  if (!enabled) {
+    exitFullPlayback()
+    continuousSession.value = false
+  }
+})
 
 watch(part, () => {
+  exitFullPlayback()
+  continuousSession.value = false
   revealedGroups.value = {}
   visibleTranscripts.value = {}
   illustrationVisibility.value = {}
@@ -175,7 +188,7 @@ function audioLines(group: QuestionGroup) {
           <button type="button" @click="exitFullPlayback">退出全屏</button>
         </div>
         <p v-if="immersive && notesError" role="status">暂时无法加载中文学习资料，可继续使用英文原文。</p>
-        <LearningPlayer v-if="immersive" ref="player" :key="String(fullPlayback)" :test-id="testId" :part="part" :items="learningItems" :notes="learningNotes" :wrong-only="wrongOnly" :continuous-launch="fullPlayback" :start-question-id="startQuestionId" />
+        <LearningPlayer v-if="immersive" ref="player" :key="String(continuousSession)" :test-id="testId" :part="part" :items="learningItems" :notes="learningNotes" :wrong-only="wrongOnly" :continuous-launch="continuousSession" :start-question-id="startQuestionId" />
       </div>
       <div v-if="!immersive && groups.length" class="full-part-practice">
         <section v-for="(group, groupIndex) in groups" :key="group.id" class="practice-set">
